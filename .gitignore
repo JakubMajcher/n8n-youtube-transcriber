@@ -1,0 +1,7 @@
+.env
+data/
+yt-transcriber/cookies.txt
+yt-transcriber/__pycache__/
+__pycache__/
+*.pyc
+*.bak-*

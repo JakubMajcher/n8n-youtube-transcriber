@@ -1,0 +1,5 @@
+cookies.txt
+cookies.example.txt
+__pycache__/
+*.pyc
+*.bak-*

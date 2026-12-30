@@ -1,0 +1,13 @@
+# Cookies file for yt-dlp (Netscape / cookies.txt format).
+#
+# Usually NOT needed. YouTube requires it when the server gets
+# "Sign in to confirm you're not a bot".
+#
+# How to prepare cookies.txt:
+# 1. Sign in to YouTube in your browser.
+# 2. Export cookies for youtube.com (e.g. with the
+#    "Get cookies.txt LOCALLY" extension) to a file named cookies.txt.
+# 3. Copy it to yt-transcriber/cookies.txt and set permissions:
+#    chmod 600 yt-transcriber/cookies.txt
+#
+# Do not commit the real cookies.txt file. It is listed in .gitignore.

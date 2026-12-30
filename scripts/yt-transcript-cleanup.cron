@@ -1,0 +1,5 @@
+# /etc/cron.d/yt-transcript-cleanup
+# Replace /opt/yt-transcriber with the project path and WORKFLOW_ID with the imported workflow ID.
+# Removes only executions of this one workflow; other workflows are left untouched.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 4 * * * root /usr/bin/flock -n /run/yt-transcript-cleanup.lock /usr/bin/docker run --rm -e WORKFLOW_ID=CHANGE_ME_WORKFLOW_ID -v /opt/yt-transcriber/data/n8n:/data -v /opt/yt-transcriber/scripts:/scripts --entrypoint node n8nio/n8n:3.2.2 /scripts/cleanup_old_executions.js >> /var/log/yt-transcript-cleanup.log 2>&1

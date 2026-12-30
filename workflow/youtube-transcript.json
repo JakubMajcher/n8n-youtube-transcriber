@@ -1,0 +1,709 @@
+{
+  "name": "YouTube Transcript",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "YouTube Transcript",
+        "formDescription": "Paste a YouTube video link. You will get a full transcript in paragraphs with timestamps.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "YouTube video link",
+              "fieldName": "link",
+              "placeholder": "https://www.youtube.com/watch?v=...",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Password",
+              "fieldType": "password",
+              "fieldName": "password",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Transcribe",
+          "path": "youtube-transcript"
+        }
+      },
+      "id": "6364474c-7411-46d4-931c-98e459c51444",
+      "name": "Transcript form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        704
+      ],
+      "webhookId": "8ec5dc4a-dc88-458e-99e9-e78864ab75ab"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json || {};\nconst password = 'CHANGE_ME'; // set your own password before publishing\nconst link = String(item.link || '').trim();\nconst given = String(item.password || '');\n\nfunction esc(v) {\n  return String(v === undefined || v === null ? '' : v)\n    .split('&').join('&amp;')\n    .split('<').join('&lt;')\n    .split('>').join('&gt;')\n    .split('\"').join('&quot;')\n    .split(\"'\").join('&#39;');\n}\n\nfunction errorPage(message) {\n  return '<style>body{margin:0;background:#f7f7f5;color:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,Arial,sans-serif;line-height:1.6}.wrap{max-width:760px;margin:0 auto;padding:40px 20px}h1{font-size:24px;line-height:1.3;margin:0 0 16px}.err{background:#fff;border:1px solid #e2e2de;border-radius:10px;padding:18px 20px;font-size:18px}.btn{display:inline-block;margin-top:20px;padding:10px 18px;border-radius:8px;background:#1a1a1a;color:#fff;text-decoration:none;font-size:16px}</style><div class=\"wrap\"><h1>Failed to create transcript</h1><p class=\"err\">' + esc(message) + '</p><a class=\"btn\" href=\"/form/youtube-transcript\">Back to the form</a></div>';\n}\n\nif (given !== password) {\n  return [{ json: { ok: false, html: errorPage('Incorrect password.') } }];\n}\n\nconst clean = link.split(' ').join('');\nlet id = '';\nconst markers = ['youtube.com/watch?v=', 'youtu.be/', 'youtube.com/shorts/', 'youtube.com/live/', 'youtube.com/embed/'];\nfor (let i = 0; i < markers.length; i++) {\n  const pos = clean.indexOf(markers[i]);\n  if (pos >= 0) {\n    let rest = clean.slice(pos + markers[i].length);\n    const amp = rest.indexOf('&');\n    if (amp >= 0) rest = rest.slice(0, amp);\n    const q = rest.indexOf('?');\n    if (q >= 0) rest = rest.slice(0, q);\n    const slash = rest.indexOf('/');\n    if (slash >= 0) rest = rest.slice(0, slash);\n    if (rest.length >= 11) {\n      id = rest.slice(0, 11);\n      break;\n    }\n  }\n}\n\nconst allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';\nlet valid = id.length === 11;\nfor (let k = 0; k < id.length; k++) {\n  if (allowed.indexOf(id.charAt(k)) < 0) valid = false;\n}\nif (!valid) {\n  return [{ json: { ok: false, html: errorPage('This does not look like a YouTube video link. Paste the full video URL, e.g. https://www.youtube.com/watch?v=...') } }];\n}\n\nreturn [{ json: { ok: true, url: 'https://www.youtube.com/watch?v=' + id, videoId: id } }];"
+      },
+      "id": "e6c3b4fd-1b6c-4330-bb90-5abd62dc0227",
+      "name": "Validate input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "combinator": "and",
+              "id": "03071967-cc48-424b-ae4d-7efe7042ecc1"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "384fd0e6-0d02-4cb0-bd3f-c8c294f04475",
+      "name": "Valid input?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://yt-transcriber:8790/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.url }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 600000
+        }
+      },
+      "id": "52b95a53-a6ae-40f7-b24e-ebfba22a1e36",
+      "name": "Extract audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        608
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const src = $input.first().json || {};\n\nfunction esc(v) {\n  return String(v === undefined || v === null ? '' : v)\n    .split('&').join('&amp;')\n    .split('<').join('&lt;')\n    .split('>').join('&gt;')\n    .split('\"').join('&quot;')\n    .split(\"'\").join('&#39;');\n}\n\nfunction errorPage(message) {\n  return '<style>body{margin:0;background:#f7f7f5;color:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,Arial,sans-serif;line-height:1.6}.wrap{max-width:760px;margin:0 auto;padding:40px 20px}h1{font-size:24px;line-height:1.3;margin:0 0 16px}.err{background:#fff;border:1px solid #e2e2de;border-radius:10px;padding:18px 20px;font-size:18px}.btn{display:inline-block;margin-top:20px;padding:10px 18px;border-radius:8px;background:#1a1a1a;color:#fff;text-decoration:none;font-size:16px}</style><div class=\"wrap\"><h1>Failed to create transcript</h1><p class=\"err\">' + esc(message) + '</p><a class=\"btn\" href=\"/form/youtube-transcript\">Back to the form</a></div>';\n}\n\nif (src.error) {\n  const e = typeof src.error === 'string' ? src.error : (src.error.message || 'unknown error');\n  return [{ json: { ok: false, html: errorPage('Failed to download audio from the video: ' + e) } }];\n}\n\nconst chunks = Array.isArray(src.chunks) ? src.chunks : [];\nif (!chunks.length) {\n  return [{ json: { ok: false, html: errorPage('Failed to download audio from the video (no chunks).') } }];\n}\n\nconst total = chunks.length;\nconst out = [];\nfor (let i = 0; i < chunks.length; i++) {\n  out.push({\n    json: {\n      ok: true,\n      job_id: src.job_id,\n      title: src.title,\n      duration: src.duration,\n      set: chunks[i].set || 'a',\n      index: chunks[i].index,\n      start: chunks[i].start,\n      end: chunks[i].end,\n      total: total,\n    },\n  });\n}\nreturn out;"
+      },
+      "id": "517bd8ed-ac48-4a6f-ad33-9123cbe0c61a",
+      "name": "Prepare chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "combinator": "and"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ccccc926-349b-4df4-a4ba-df0780edc576",
+      "name": "Chunks available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://yt-transcriber:8790/jobs/{{ $json.job_id }}/chunks/{{ $json.set }}/{{ $json.index }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "c4d63e84-acc6-4f4d-8ebe-2adc3ed17f5d",
+      "name": "Fetch chunk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        192
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/audio/transcriptions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"openai/whisper-large-v3\", response_format: \"verbose_json\", timestamp_granularities: [\"segment\", \"word\"], input_audio: { data: $json.audio_base64, format: \"mp3\" } }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 4,
+              "batchInterval": 200
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 180000
+        }
+      },
+      "id": "4caf8b15-ab84-4302-adbe-204d9b37ec86",
+      "name": "Transcribe (OpenRouter)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1824,
+        192
+      ],
+      "retryOnFail": false,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all();\n\nconst meta = $('Extract audio').first().json || {};\nconst linkItem = $('Validate input').first().json || {};\nconst url = linkItem.url || '';\nconst title = meta.title || 'YouTube video';\n\nfunction esc(v) {\n  return String(v === undefined || v === null ? '' : v)\n    .split('&').join('&amp;')\n    .split('<').join('&lt;')\n    .split('>').join('&gt;')\n    .split('\"').join('&quot;')\n    .split(\"'\").join('&#39;');\n}\n\nfunction errText(e) {\n  if (!e) return 'unknown error';\n  if (typeof e === 'string') return e;\n  if (e.message) return String(e.message);\n  return JSON.stringify(e).slice(0, 400);\n}\n\nfunction fmt(sec) {\n  const total = Math.max(0, Math.floor(Number(sec) || 0));\n  const h = Math.floor(total / 3600);\n  const m = Math.floor((total % 3600) / 60);\n  const s = total % 60;\n  let mm = String(m);\n  if (h > 0 && m < 10) mm = '0' + mm;\n  const ss = s < 10 ? '0' + s : String(s);\n  if (h > 0) return h + ':' + mm + ':' + ss;\n  return m + ':' + ss;\n}\n\nconst baseCss = 'body{margin:0;background:#f7f7f5;color:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,Arial,sans-serif;line-height:1.65}.wrap{max-width:780px;margin:0 auto;padding:36px 20px 64px}h1{font-size:26px;line-height:1.3;margin:0 0 8px}.meta{margin:0 0 18px;color:#555;font-size:15px}.meta a{color:#1a4fd6}.btn{display:inline-block;padding:10px 18px;border:0;border-radius:8px;background:#1a1a1a;color:#fff;font-size:16px;cursor:pointer;text-decoration:none}.btn:hover{background:#333}.transcript{background:#fff;border:1px solid #e2e2de;border-radius:10px;padding:22px 24px;font-size:18px}.transcript p{margin:0 0 18px}.transcript p:last-child{margin-bottom:0}.ts{color:#777;font-variant-numeric:tabular-nums;font-size:15px}.spk{font-weight:600;color:#333}@media print{body{background:#fff}.wrap{padding:0}.btn{display:none}.transcript{border:0;padding:0}}';\n\nfunction page(content, script) {\n  return '<style>' + baseCss + '</style>' + content + (script ? '<script>' + script + '</script>' : '');\n}\n\nfunction errorPage(message) {\n  return page('<div class=\"wrap\"><h1>Failed to create transcript</h1><p class=\"transcript\">' + esc(message) + '</p><p><a class=\"btn\" href=\"/form/youtube-transcript\">Back to the form</a></p></div>', '');\n}\n\nlet failure = '';\nfor (let i = 0; i < results.length; i++) {\n  const j = results[i].json || {};\n  if (j.error) {\n    failure = errText(j.error);\n    break;\n  }\n  if (!Array.isArray(j.segments) && !Array.isArray(j.sentences) && !j.text) {\n    failure = 'empty result for chunk ' + (i + 1);\n    break;\n  }\n}\nif (failure) {\n  return [{ json: { ok: false, html: errorPage('Transcription error: ' + failure) } }];\n}\n\nconst all = [];\nfor (let i = 0; i < results.length; i++) {\n  const j = results[i].json || {};\n  const list = Array.isArray(j.sentences) ? j.sentences : [];\n  for (let k = 0; k < list.length; k++) {\n    const s = list[k] || {};\n    const text = String(s.text || '').split(' ').filter(function (p) { return p.length > 0; }).join(' ');\n    if (!text) continue;\n    all.push({\n      start: Number(s.t) || 0,\n      end: Number(s.e) || Number(s.t) || 0,\n      text: text,\n      sp: Number(s.sp) || 0,\n    });\n  }\n}\nall.sort(function (x, y) { return x.start - y.start; });\n\nif (!all.length) {\n  return [{ json: { ok: false, html: errorPage('Transcription returned no text. The video may not contain speech.') } }];\n}\n\nconst paras = [];\nlet curP = null;\nfor (let i = 0; i < all.length; i++) {\n  const seg = all[i];\n  const gap = curP ? seg.start - curP.lastEnd : 0;\n  const spkChange = curP ? seg.sp !== curP.sp : false;\n  if (!curP || gap > 3 || spkChange || curP.text.length > 450) {\n    if (curP) paras.push(curP);\n\n// Removes immediately repeated phrases (>=5 words) in a paragraph - an artifact of merging two chunk sets.\nfunction stripRepeatsDeep(text) {\n  let w = String(text || '').split(' ').filter(function (x) { return x.length > 0; });\n  for (let guard = 0; guard < 6; guard++) {\n    const seen = new Map();\n    let removed = false;\n    for (let i = 0; i + 5 <= w.length; i++) {\n      const key = w.slice(i, i + 5).join(' ').toLowerCase();\n      const prev = seen.get(key);\n      if (prev !== undefined && i - prev <= 25) {\n        w = w.slice(0, i).concat(w.slice(i + 5));\n        removed = true;\n        break;\n      }\n      if (prev === undefined) seen.set(key, i);\n    }\n    if (!removed) break;\n  }\n  return w.join(' ').split('  ').join(' ').trim();\n}\n\nfor (let i = 0; i < paras.length; i++) {\n  paras[i].text = stripRepeatsDeep(paras[i].text);\n}\n    curP = { start: seg.start, lastEnd: seg.end, text: seg.text, sp: seg.sp };\n  } else {\n    curP.text = curP.text + ' ' + seg.text;\n    curP.lastEnd = seg.end;\n  }\n}\nif (curP) paras.push(curP);\n\nconst parts = [];\nfor (let i = 0; i < paras.length; i++) {\n  const who = paras[i].sp ? '<span class=\"spk\">Speaker ' + paras[i].sp + ':</span> ' : '';\n  parts.push('<p><span class=\"ts\">[' + fmt(paras[i].start) + ']</span> ' + who + esc(paras[i].text) + '</p>');\n}\n\nconst metaBits = [];\nif (meta.duration) metaBits.push('Video length: ' + fmt(meta.duration));\nmetaBits.push('Paragraphs: ' + paras.length);\n\nconst script = 'function copyTranscript(){var el=document.getElementById(\"transcript\");var btn=document.getElementById(\"copybtn\");var text=el.innerText;function ok(){btn.textContent=\"Copied!\";setTimeout(function(){btn.textContent=\"Copy full transcript\";},2000);}function fallback(){var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand(\"copy\");ok();}catch(e){btn.textContent=\"Select the text and copy it manually\";}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fallback);}else{fallback();}}';\n\nconst content = '<div class=\"wrap\"><h1>Transcript: ' + esc(title) + '</h1><p class=\"meta\"><a href=\"' + esc(url) + '\" target=\"_blank\" rel=\"noopener\">Open video on YouTube</a> · ' + metaBits.join(' · ') + '</p><p><button id=\"copybtn\" class=\"btn\" type=\"button\" onclick=\"copyTranscript()\">Copy full transcript</button></p><div id=\"transcript\" class=\"transcript\">' + parts.join('') + '</div></div>';\n\nreturn [{ json: { ok: true, html: page(content, script), paragraphs: paras.length } }];"
+      },
+      "id": "3cee6d0b-02e0-4627-8d27-41cfa1c0921f",
+      "name": "Assemble transcript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      },
+      "id": "898fdf6d-d400-4990-83bf-3dfb1b4c4f69",
+      "name": "Show transcript",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        2768,
+        576
+      ],
+      "webhookId": "23fe0e41-214e-456f-85c4-da210784f27a"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      },
+      "id": "675930ce-93ef-4a5a-905e-d7d36d118bf5",
+      "name": "Show form error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        672,
+        800
+      ],
+      "webhookId": "f5a0956e-0357-4084-af78-cc9b0f565d3e"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      },
+      "id": "8be01bda-63f3-4ae4-9727-98e2363acd7a",
+      "name": "Show download error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1328,
+        672
+      ],
+      "webhookId": "bf2617e8-ba29-4837-adfd-e3250a039d53"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "retry-cond",
+              "leftValue": "={{ $json.__retry }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9a931d51-10d9-4a86-8bc4-bcf28c9ef960",
+      "name": "Retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2272,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20
+      },
+      "id": "d77b9a0b-a5fb-4bcf-a287-6a93895c52a1",
+      "name": "Wait 20 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2480,
+        176
+      ],
+      "webhookId": "009f8744-7343-440d-97b7-0c39bee4c054"
+    },
+    {
+      "parameters": {
+        "batchSize": 4,
+        "options": {}
+      },
+      "id": "d6935bac-3fa4-4136-a54d-1f14e2aa37fe",
+      "name": "Chunk loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1648,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks the merged result for all chunks in the batch.\nconst chunks = $('Fetch chunk').all();\nconst items = $input.all();\nconst attempt = $runIndex;\nconst MAX_RETRIES = 3;\nconst out = [];\n\nfor (let i = 0; i < items.length; i++) {\n  const j = items[i].json || {};\n  const c = (chunks[i] && chunks[i].json) || {};\n  const base = { job_id: c.job_id, index: c.index, start: c.start, end: c.end, total: c.total };\n  const hasText = String(j.text || '').length > 0 && Array.isArray(j.segments) && j.segments.length > 0;\n\n  if (hasText) {\n    out.push({ json: { ...j, __retry: false, ...base } });\n    continue;\n  }\n\n  const err = j.error ? (typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error).slice(0, 300))) : 'empty transcription result';\n\n  if (attempt >= MAX_RETRIES) {\n    out.push({ json: { __retry: false, error: err, ...base } });\n  } else {\n    out.push({ json: { __retry: true, __attempt: attempt + 1, ...base } });\n  }\n}\nreturn out;"
+      },
+      "id": "177d51c7-ec6e-4557-b7c9-24fa6eceb82b",
+      "name": "Check result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2048,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-text",
+              "leftValue": "={{ !!$json.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3726313e-1ac7-445c-a453-93c3e87c60db",
+      "name": "Has text?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"google/gemini-3.5-flash-lite\", messages: [{ role: \"user\", content: $json.prompt }] }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "02386a8c-257c-4dcf-811d-3780bd477e5c",
+      "name": "Identify speakers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2096,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds timestamped sentences from the FULL text of Whisper segments.\nconst items = $input.all();\nconst output = [];\n\nfunction splitSentences(text) {\n  const out = [];\n  const t = String(text || '').split('\\n').join(' ').split('\\r').join(' ').split('\\t').join(' ').split(' ').filter(function (p) { return p.length > 0; }).join(' ');\n  let cur = '';\n  for (let i = 0; i < t.length; i++) {\n    const ch = t.charAt(i);\n    cur += ch;\n    if (ch === '.' || ch === '!' || ch === '?') {\n      const next = t.charAt(i + 1);\n      if (next === '' || next === ' ') {\n        out.push(cur.trim());\n        cur = '';\n      }\n    }\n  }\n  if (cur.trim()) out.push(cur.trim());\n  return out;\n}\n\nfor (let ii = 0; ii < items.length; ii++) {\n  const src = items[ii].json || {};\n  const sentences = [];\n  const segs = Array.isArray(src.segments) ? src.segments : [];\n  const offset = Number(src.start) || 0;\n\n  if (segs.length) {\n    for (let i = 0; i < segs.length; i++) {\n      const s = segs[i] || {};\n      const text = String(s.text || '').split(' ').filter(function (p) { return p.length > 0; }).join(' ');\n      if (!text) continue;\n      const parts = splitSentences(text);\n      const totalLen = parts.reduce(function (a, p) { return a + p.length; }, 0) || 1;\n      const start = Number(s.start) || 0;\n      const end = Number(s.end) || start;\n      const conf = Number(s.avg_logprob);\n      let acc = start;\n      for (let k = 0; k < parts.length; k++) {\n        const share = (end - start) * (parts[k].length / totalLen);\n        sentences.push({ t: offset + acc, e: offset + acc + share, text: parts[k], conf: isFinite(conf) ? conf : -1 });\n        acc += share;\n      }\n    }\n  } else if (src.text) {\n    const parts = splitSentences(src.text);\n    let acc = offset;\n    for (let k = 0; k < parts.length; k++) {\n      sentences.push({ t: acc, e: acc + 1, text: parts[k], conf: -1 });\n      acc += 1;\n    }\n  }\n\n  output.push({\n    json: {\n      sentences: sentences,\n      job_id: src.job_id,\n      set: src.set,\n      index: src.index,\n      start: src.start,\n      end: src.end,\n      total: src.total,\n    },\n  });\n}\nreturn output;"
+      },
+      "id": "6ee7ae0c-8205-4b9e-bc96-30276d06b34f",
+      "name": "Build sentences",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collects sentences from both chunk sets and merges them: union + deduplication + better confidence.\nconst items = $input.all();\nlet all = [];\nfor (let i = 0; i < items.length; i++) {\n  const j = items[i].json || {};\n  const list = Array.isArray(j.sentences) ? j.sentences : [];\n  for (let k = 0; k < list.length; k++) {\n    const s = list[k];\n    all.push({\n      t: Number(s.t) || 0,\n      e: Number(s.e) || 0,\n      text: String(s.text || ''),\n      conf: isFinite(Number(s.conf)) ? Number(s.conf) : -1,\n    });\n  }\n}\nall.sort(function (a, b) { return a.t - b.t; });\n\nfunction norm(s) {\n  return String(s || '').toLowerCase().split('\\n').join(' ').replace(/[^a-ząćęłńóśźż0-9 ]/g, '').split(' ').filter(function (w) { return w.length > 0; }).join(' ');\n}\nfunction jaccard(x, y) {\n  const A = norm(x).split(' ').filter(function (w) { return w.length > 1; });\n  const B = norm(y).split(' ').filter(function (w) { return w.length > 1; });\n  if (!A.length || !B.length) return 0;\n  const setA = new Set(A);\n  const setB = new Set(B);\n  let common = 0;\n  setA.forEach(function (w) { if (setB.has(w)) common++; });\n  const union = new Set([...setA, ...setB]).size || 1;\n  return common / union;\n}\n\n// removes an immediately repeated phrase (>=5 words, decoder artifact), keeping one occurrence\nfunction stripRepeats(text) {\n  let w = String(text || '').split(' ').filter(function (x) { return x.length > 0; });\n  for (let n = 12; n >= 5; n--) {\n    for (let i = 0; i + n <= w.length; i++) {\n      const frag = w.slice(i, i + n).join(' ').toLowerCase();\n      for (let j = i + n; j <= Math.min(i + n + 14, w.length - n); j++) {\n        if (w.slice(j, j + n).join(' ').toLowerCase() === frag) {\n          w = w.slice(0, j).concat(w.slice(j + n));\n          return w.join(' ').replace(/\\s+/g, ' ').trim();\n        }\n      }\n    }\n  }\n  return String(text || '').replace(/\\s+/g, ' ').trim();\n}\n\nconst merged = [];\nconst RECENT = 8;\nfor (let i = 0; i < all.length; i++) {\n  const s = all[i];\n  const clean = stripRepeats(s.text);\n  if (!clean) continue;\n\n  let duplicate = false;\n  const from = Math.max(0, merged.length - RECENT);\n  for (let k = merged.length - 1; k >= from; k--) {\n    const m = merged[k];\n    const jac = jaccard(clean, m.text);\n    const overlap = Math.min(s.e, m.e) - Math.max(s.t, m.t);\n    const timeClose = Math.abs(s.t - m.t) <= 30;\n    if (jac >= 0.85 || (timeClose && jac >= 0.6)) {\n      duplicate = true;\n      if (s.conf > m.conf) {\n        m.text = clean;\n        m.conf = s.conf;\n      }\n      m.t = Math.min(m.t, s.t);\n      m.e = Math.max(m.e, s.e);\n      break;\n    }\n  }\n  if (!duplicate) merged.push({ t: s.t, e: s.e, text: clean, conf: s.conf });\n}\nmerged.sort(function (a, b) { return a.t - b.t; });\n\n// A sentence starting with a lowercase letter usually continues the previous one (cut at a chunk boundary).\nconst joined = [];\nfor (let i = 0; i < merged.length; i++) {\n  const s = merged[i];\n  const first = String(s.text || '').trim().charAt(0);\n  const isLower = first && first !== first.toUpperCase();\n  if (joined.length && isLower) {\n    const prev = joined[joined.length - 1];\n    prev.text = (prev.text + ' ' + String(s.text || '').trim()).split('  ').join(' ').trim();\n    prev.e = Math.max(prev.e, s.e);\n  } else {\n    joined.push({ t: s.t, e: s.e, text: String(s.text || '') });\n  }\n}\n\nconst groups = [];\nlet cur = [];\nlet curChars = 0;\nfor (let i = 0; i < joined.length; i++) {\n  if (curChars + joined[i].text.length > 5500 && cur.length) {\n    groups.push(cur);\n    cur = [];\n    curChars = 0;\n  }\n  cur.push(joined[i]);\n  curChars += joined[i].text.length;\n}\nif (cur.length) groups.push(cur);\n\nconst out = [];\nfor (let g = 0; g < groups.length; g++) {\n  const list = groups[g].map(function (s, i) {\n    const m = Math.floor(s.t / 60);\n    const sec = Math.floor(s.t % 60);\n    return (i + 1) + '. [' + m + ':' + (sec < 10 ? '0' + sec : sec) + '] ' + s.text;\n  }).join('\\n');\n  const prompt = 'This is a transcript of a conversation or interview, split into sentences with timestamps. ' +\n    'Identify the speakers and assign each sentence a speaker number (1, 2, 3...). ' +\n    'The same person always gets the same number; if only one person speaks in the recording, everything gets number 1. ' +\n    'Hint: the person asking questions and welcoming guests is usually number 1. ' +\n    'Reply ONLY with a list in the format \"sentence_number:speaker_number\", one item per line, no comments.\\n\\n' + list;\n  out.push({ json: { prompt: prompt, sentences: groups[g] } });\n}\nreturn out;"
+      },
+      "id": "a871cafa-d26d-4431-9ef1-1374bcc165ef",
+      "name": "Collect sentences",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attaches speaker numbers from the model response to the sentences in the batch.\nconst src = $('Collect sentences').all();\nconst results = $input.all();\nconst out = [];\n\nfor (let i = 0; i < results.length; i++) {\n  const gem = results[i].json || {};\n  let content = '';\n  try {\n    content = gem.choices[0].message.content || '';\n  } catch (e) {\n    content = '';\n  }\n  const base = src[i] && src[i].json ? src[i].json : {};\n  const sentences = Array.isArray(base.sentences) ? base.sentences : [];\n\n  const assign = {};\n  const re = /(\\d+)\\s*[:=]\\s*(\\d+)/g;\n  let m;\n  while ((m = re.exec(content)) !== null) {\n    const n = parseInt(m[1], 10);\n    const sp = parseInt(m[2], 10);\n    if (!isNaN(n) && !isNaN(sp)) assign[n] = sp;\n  }\n\n  const list = [];\n  for (let k = 0; k < sentences.length; k++) {\n    const s = sentences[k];\n    list.push({ t: Number(s.t) || 0, e: Number(s.e) || 0, text: s.text, sp: assign[k + 1] || 0 });\n  }\n  out.push({ json: { sentences: list } });\n}\nreturn out;"
+      },
+      "id": "0410639d-b91c-4b9d-bcf8-4fcc05fae784",
+      "name": "Assign speakers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        576
+      ]
+    }
+  ],
+  "connections": {
+    "Transcript form": {
+      "main": [
+        [
+          {
+            "node": "Validate input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid input?": {
+      "main": [
+        [
+          {
+            "node": "Extract audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show form error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare chunks": {
+      "main": [
+        [
+          {
+            "node": "Chunks available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunks available?": {
+      "main": [
+        [
+          {
+            "node": "Chunk loop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show download error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch chunk": {
+      "main": [
+        [
+          {
+            "node": "Transcribe (OpenRouter)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble transcript": {
+      "main": [
+        [
+          {
+            "node": "Show transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry?": {
+      "main": [
+        [
+          {
+            "node": "Wait 20 s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has text?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk loop": {
+      "main": [
+        [
+          {
+            "node": "Collect sentences",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check result": {
+      "main": [
+        [
+          {
+            "node": "Retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has text?": {
+      "main": [
+        [
+          {
+            "node": "Build sentences",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chunk loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify speakers": {
+      "main": [
+        [
+          {
+            "node": "Assign speakers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect sentences": {
+      "main": [
+        [
+          {
+            "node": "Identify speakers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 20 s": {
+      "main": [
+        [
+          {
+            "node": "Fetch chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe (OpenRouter)": {
+      "main": [
+        [
+          {
+            "node": "Check result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate input": {
+      "main": [
+        [
+          {
+            "node": "Valid input?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract audio": {
+      "main": [
+        [
+          {
+            "node": "Prepare chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build sentences": {
+      "main": [
+        [
+          {
+            "node": "Chunk loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign speakers": {
+      "main": [
+        [
+          {
+            "node": "Assemble transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {},
+  "tags": []
+}
